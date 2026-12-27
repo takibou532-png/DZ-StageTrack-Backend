@@ -1,0 +1,11 @@
+code,name,wilaya,is_partner
+USTHB,Université des Sciences et de la Technologie Houari Boumediene,Alger,true
+UAB,Université d'Alger Benyoucef Benkhedda,Alger,true
+UB1,Université de Blida 1,Blida,false
+UB2,Université de Blida 2,Blida,false
+UO,Université d'Oran 1 Ahmed Ben Bella,Oran,true
+USTO,Université des Sciences et de la Technologie d'Oran Mohamed Boudiaf,Oran,true
+UC,Université de Constantine 1 Frères Mentouri,Constantine,true
+UMMTO,Université Mouloud Mammeri de Tizi Ouzou,Tizi Ouzou,true
+UDB,Université Djillali Bounaama de Khemis Miliana,Ain Defla,false
+UNIV-SETIF,Université Ferhat Abbas Sétif 1,Sétif,true

@@ -1,0 +1,55 @@
+name,category,points
+Python,Programming,85
+Java,Programming,80
+C++,Programming,75
+C#,Programming,78
+JavaScript,Programming,70
+TypeScript,Programming,72
+Go,Programming,65
+Rust,Programming,60
+PHP,Programming,55
+Ruby,Programming,50
+.NET,Programming,70
+Node.js,Programming,68
+React,Frontend,75
+Vue.js,Frontend,70
+Angular,Frontend,68
+HTML/CSS,Frontend,50
+Django,Backend,75
+Spring Boot,Backend,72
+Express.js,Backend,65
+Laravel,Backend,60
+PostgreSQL,Databases,70
+MySQL,Databases,65
+MongoDB,Databases,60
+Redis,Databases,55
+Docker,DevOps,75
+Kubernetes,DevOps,70
+AWS,Cloud,75
+Azure,Cloud,70
+GCP,Cloud,65
+Git,Tools,80
+Linux,Tools,70
+CI/CD,DevOps,65
+Terraform,DevOps,60
+Machine Learning,AI,80
+Deep Learning,AI,75
+NLP,AI,70
+Computer Vision,AI,70
+Data Analysis,Data Science,70
+Pandas,Data Science,65
+NumPy,Data Science,60
+TensorFlow,AI,75
+PyTorch,AI,75
+SQL,Programming,75
+GraphQL,API,65
+REST API,API,70
+Microservices,Architecture,65
+Agile/Scrum,Methodology,60
+Testing,Quality,60
+English,Languages,80
+French,Languages,90
+Arabic,Languages,90
+Communication,Soft Skills,70
+Teamwork,Soft Skills,75
+Problem Solving,Soft Skills,80

@@ -1,0 +1,7 @@
+# Development dependencies for DZ-StageTrack
+-r requirements.txt
+pytest>=8.0,<9
+pytest-django>=4.8,<5
+factory-boy>=3.3,<4
+black>=24.0,<25
+ruff>=0.5,<1
