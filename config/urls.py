@@ -22,7 +22,7 @@ urlpatterns = [
     path("api/v1/students/", include("apps.students.urls")),
     path("api/v1/companies/", include("apps.companies.urls")),
     path("api/v1/", include("apps.offers.urls")),
-    # path("api/v1/applications/", include("apps.applications.urls")),
+    path("api/v1/", include("apps.applications.urls")),
     # path("api/v1/matching/", include("apps.matching.urls")),
     # path("api/v1/integrations/", include("apps.integrations.urls")),
     # OpenAPI schema and Swagger UI

@@ -199,7 +199,9 @@ class StudentOfferListSerializer(serializers.ModelSerializer):
 
     company = CompanyNestedSerializer(read_only=True)
     skills = OfferSkillSerializer(source="offer_skills", many=True, read_only=True)
-    match_score = serializers.DecimalField(max_digits=5, decimal_places=2, read_only=True)
+    match_score = serializers.DecimalField(
+        max_digits=5, decimal_places=2, read_only=True, allow_null=True
+    )
 
     class Meta:
         model = InternshipOffer

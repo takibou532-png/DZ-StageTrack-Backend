@@ -4,20 +4,22 @@ Views for offers app.
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.db import transaction
+
 from apps.accounts.models import UserRole
 from apps.companies.models import CompanyProfile
-from apps.core.exceptions import BusinessRuleViolation, InvalidTransition
+from apps.core.exceptions import ValidationError
+from apps.core.pagination import StandardPagination
 from apps.offers.permissions import (
     IsCompany,
     IsCompanyOwner,
     IsStudent,
     IsStudentOrCompanyOwner,
 )
-from apps.offers.repositories import InternshipOfferRepository, OfferAllowedUniversityRepository, OfferSkillRepository
+from apps.offers.repositories import InternshipOfferRepository
 from apps.offers.serializers import (
     CompanyOfferListSerializer,
     InternshipOfferCloseSerializer,
@@ -29,20 +31,66 @@ from apps.offers.serializers import (
 )
 from apps.offers.services import InternshipOfferService
 from apps.students.models import StudentProfile
+from apps.matching.services import MatchingService
 
 
-class StandardResultsSetPagination(PageNumberPagination):
-    """Standard pagination for offer lists."""
+def _get_company(user) -> CompanyProfile:
+    """Get the CompanyProfile for the given user."""
+    return CompanyProfile.objects.get(user=user)
 
-    page_size = 20
-    page_size_query_param = "page_size"
-    max_page_size = 100
+
+def _create_offer_from_request(request) -> Response:
+    """Create an offer for the requesting company.
+
+    Shared by OfferListCreateView.post and CompanyOfferListView.post.
+    """
+    serializer = InternshipOfferCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+
+    company = _get_company(request.user)
+    fields = {
+        key: value
+        for key, value in data.items()
+        if key not in ("skill_ids", "university_ids")
+    }
+
+    try:
+        with transaction.atomic():
+            offer = InternshipOfferService.create_offer(company, **fields)
+            if data.get("skill_ids") is not None:
+                InternshipOfferService.update_offer(offer, skill_ids=data["skill_ids"])
+            if data.get("university_ids") is not None:
+                InternshipOfferService.update_offer(
+                    offer, university_ids=data["university_ids"]
+                )
+    except ValueError as e:
+        raise ValidationError(str(e)) from e
+
+    response_serializer = InternshipOfferDetailSerializer(offer)
+    return Response(response_serializer.data, status=status.HTTP_201_CREATED)
+
+
+def _get_not_found_response(message: str):
+    """Build the standard 404 response used by offer views."""
+    return Response(
+        {
+            "error": {
+                "code": "not_found",
+                "message": message,
+                "details": {},
+            }
+        },
+        status=status.HTTP_404_NOT_FOUND,
+    )
 
 
 class OfferListCreateView(APIView):
-    """List offers for students or create offer for companies."""
+    """List offers for students or create offer for companies.
 
-    pagination_class = StandardResultsSetPagination
+    GET  /offers            -> list offers visible to the student
+    POST /offers            -> create an offer (company only)
+    """
 
     def get_permissions(self):
         if self.request.method == "GET":
@@ -59,7 +107,7 @@ class OfferListCreateView(APIView):
             "Only PUBLISHED offers with deadline >= today are shown. "
             "Restricted offers only visible if student's university "
             "is in allowed list. "
-            "Paginated, newest first."
+            "Paginated, newest first. Each offer includes its match_score."
         ),
         parameters=[
             OpenApiParameter(
@@ -110,8 +158,8 @@ class OfferListCreateView(APIView):
         skills = request.query_params.get("skills")
         skill_ids = [s.strip() for s in skills.split(",")] if skills else None
 
-        # Get student's skill IDs once
-        student_skill_ids = InternshipOfferService.get_student_skill_ids(student_profile)
+        # Fetch the student's skill IDs once per request
+        student_skill_ids = MatchingService.get_student_skill_ids(student_profile)
 
         queryset = InternshipOfferService.list_for_student(
             student_profile=student_profile,
@@ -122,38 +170,37 @@ class OfferListCreateView(APIView):
             skill_ids=skill_ids,
         )
 
-        # Add match_score to each offer
-        offers_with_score = []
-        for offer in queryset:
-            score = InternshipOfferService.get_match_score(student_skill_ids, offer)
-            offer_with_score = offer.__dict__.copy()
-            offer_with_score['match_score'] = score
-            offers_with_score.append(offer_with_score)
+        # Paginate first, then set match_score on the current page's
+        # model instances only.
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        items = page if page is not None else list(queryset)
 
-        # Pagination
-        paginator = self.pagination_class()
-        page = paginator.paginate_queryset(offers_with_score, request)
-        if page is not None:
-            serializer = StudentOfferListSerializer(page, many=True)
-            return paginator.get_paginated_response(serializer.data)
+        for offer in items:
+            offer.match_score = MatchingService.get_match_score(
+                student_skill_ids, offer
+            )
 
-        serializer = StudentOfferListSerializer(offers_with_score, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        serializer = StudentOfferListSerializer(items, many=True)
+        if page is None:
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return paginator.get_paginated_response(serializer.data)
 
-    def paginate_queryset(self, queryset, request):
-        """Simple pagination."""
-        from rest_framework.pagination import PageNumberPagination
-
-        paginator = PageNumberPagination()
-        paginator.page_size = 20
-        return paginator.paginate_queryset(queryset, request)
-
-    def get_paginated_response(self, data):
-        from rest_framework.pagination import PageNumberPagination
-
-        paginator = PageNumberPagination()
-        paginator.page_size = 20
-        return paginator.get_paginated_response(data)
+    @extend_schema(
+        summary="Create offer",
+        description="Create a new offer for the authenticated company.",
+        request=InternshipOfferCreateSerializer,
+        responses={
+            201: InternshipOfferDetailSerializer,
+            400: {"description": "Validation error"},
+            401: {"description": "Authentication required"},
+            403: {"description": "Company access required"},
+        },
+        tags=["Offers - Company"],
+    )
+    def post(self, request):
+        """Create a new offer (company only)."""
+        return _create_offer_from_request(request)
 
 
 class OfferDetailView(APIView):
@@ -182,29 +229,25 @@ class OfferDetailView(APIView):
         """Get offer detail."""
         offer = InternshipOfferService.get_offer_detail(offer_id, request.user)
         if not offer:
-            return Response(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "Offer not found.",
-                        "details": {},
-                    }
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            return _get_not_found_response("Offer not found.")
 
         if request.user.role == UserRole.COMPANY:
             serializer = InternshipOfferDetailSerializer(offer)
         else:
+            # Student: attach the match_score for this single offer.
+            student_profile = StudentProfile.objects.get(user=request.user)
+            student_skill_ids = MatchingService.get_student_skill_ids(student_profile)
+            offer.match_score = MatchingService.get_match_score(
+                student_skill_ids, offer
+            )
             serializer = StudentOfferListSerializer(offer)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class CompanyOfferListView(APIView):
-    """List company's own offers."""
+    """List company's own offers (GET) or create an offer (POST)."""
 
     permission_classes = [IsCompany]
-    pagination_class = StandardResultsSetPagination
 
     @extend_schema(
         summary="List my company's offers",
@@ -230,12 +273,12 @@ class CompanyOfferListView(APIView):
     )
     def get(self, request):
         """List company's offers."""
-        company = CompanyProfile.objects.get(user=request.user)
+        company = _get_company(request.user)
         status_filter = request.query_params.get("status")
 
         queryset = InternshipOfferService.list_for_company(company, status_filter)
 
-        paginator = self.pagination_class()
+        paginator = StandardPagination()
         page = paginator.paginate_queryset(queryset, request)
         if page is not None:
             serializer = CompanyOfferListSerializer(page, many=True)
@@ -243,6 +286,22 @@ class CompanyOfferListView(APIView):
 
         serializer = CompanyOfferListSerializer(queryset, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Create offer",
+        description="Create a new offer for the authenticated company.",
+        request=InternshipOfferCreateSerializer,
+        responses={
+            201: InternshipOfferDetailSerializer,
+            400: {"description": "Validation error"},
+            401: {"description": "Authentication required"},
+            403: {"description": "Company access required"},
+        },
+        tags=["Offers - Company"],
+    )
+    def post(self, request):
+        """Create a new offer (company only)."""
+        return _create_offer_from_request(request)
 
 
 class CompanyOfferDetailView(APIView):
@@ -263,22 +322,69 @@ class CompanyOfferDetailView(APIView):
     )
     def get(self, request, offer_id):
         """Get company's offer."""
-        company = CompanyProfile.objects.get(user=request.user)
+        company = _get_company(request.user)
         offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
         if not offer:
-            return Response(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "Offer not found.",
-                        "details": {},
-                    }
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            return _get_not_found_response("Offer not found.")
 
         serializer = InternshipOfferDetailSerializer(offer)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Update offer",
+        description="Update the company's own offer.",
+        request=InternshipOfferUpdateSerializer,
+        responses={
+            200: InternshipOfferDetailSerializer,
+            400: {"description": "Validation error"},
+            401: {"description": "Authentication required"},
+            403: {"description": "Company access required"},
+            404: {"description": "Offer not found"},
+            409: {"description": "Invalid transition"},
+        },
+        tags=["Offers - Company"],
+    )
+    def patch(self, request, offer_id):
+        """Update company's offer."""
+        company = _get_company(request.user)
+        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
+        if not offer:
+            return _get_not_found_response("Offer not found.")
+
+        serializer = InternshipOfferUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            offer = InternshipOfferService.update_offer(offer, **serializer.validated_data)
+        except ValueError as e:
+            raise ValidationError(str(e)) from e
+
+        # Re-fetch so the response reflects the updated skills/universities.
+        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
+        response_serializer = InternshipOfferDetailSerializer(offer)
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Delete offer",
+        description="Delete the company's own draft offer.",
+        responses={
+            204: {"description": "Offer deleted"},
+            401: {"description": "Authentication required"},
+            403: {"description": "Company access required"},
+            404: {"description": "Offer not found"},
+            409: {"description": "Invalid transition"},
+        },
+        tags=["Offers - Company"],
+    )
+    def delete(self, request, offer_id):
+        """Delete company's offer."""
+        company = _get_company(request.user)
+        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
+        if not offer:
+            return _get_not_found_response("Offer not found.")
+
+        InternshipOfferService.delete_offer(offer)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class CompanyOfferPublishView(APIView):
@@ -306,48 +412,15 @@ class CompanyOfferPublishView(APIView):
     )
     def post(self, request, offer_id):
         """Publish offer."""
-        company = CompanyProfile.objects.get(user=request.user)
+        company = _get_company(request.user)
         offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
         if not offer:
-            return Response(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "Offer not found.",
-                        "details": {},
-                    }
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            return _get_not_found_response("Offer not found.")
 
-        try:
-            offer = InternshipOfferService.publish_offer(offer)
-        except InvalidTransition as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.detail,
-                        "details": e.details,
-                    }
-                },
-                status=e.status_code,
-            )
-        except BusinessRuleViolation as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.detail,
-                        "details": e.details,
-                    }
-                },
-                status=e.status_code,
-            )
+        offer = InternshipOfferService.publish_offer(offer)
 
-        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
-        serializer = InternshipOfferDetailSerializer(offer)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        response_serializer = InternshipOfferDetailSerializer(offer)
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
 
 
 class CompanyOfferCloseView(APIView):
@@ -370,156 +443,12 @@ class CompanyOfferCloseView(APIView):
     )
     def post(self, request, offer_id):
         """Close offer."""
-        company = CompanyProfile.objects.get(user=request.user)
+        company = _get_company(request.user)
         offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
         if not offer:
-            return Response(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "Offer not found.",
-                        "details": {},
-                    }
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            return _get_not_found_response("Offer not found.")
 
-        try:
-            offer = InternshipOfferService.close_offer(offer)
-        except InvalidTransition as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.detail,
-                        "details": e.details,
-                    }
-                },
-                status=e.status_code,
-            )
+        offer = InternshipOfferService.close_offer(offer)
 
-        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
-        serializer = InternshipOfferDetailSerializer(offer)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
-
-class CompanyOfferPublishView(APIView):
-    """Publish company's offer."""
-
-    permission_classes = [IsCompany, IsCompanyOwner]
-
-    @extend_schema(
-        summary="Publish offer",
-        description=(
-            "Publish a DRAFT offer. Validates: company name set, title, description, "
-            "deadline >= today, and at least one allowed university if restricted. "
-            "DRAFT -> PUBLISHED only."
-        ),
-        request=InternshipOfferPublishSerializer,
-        responses={
-            200: InternshipOfferDetailSerializer,
-            401: {"description": "Authentication required"},
-            403: {"description": "Company access required"},
-            404: {"description": "Offer not found"},
-            409: {"description": "Invalid transition (only DRAFT -> PUBLISHED)"},
-            422: {"description": "Business rule violation (missing requirements)"},
-        },
-        tags=["Offers - Company"],
-    )
-    def post(self, request, offer_id):
-        """Publish offer."""
-        company = CompanyProfile.objects.get(user=request.user)
-        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
-        if not offer:
-            return Response(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "Offer not found.",
-                        "details": {},
-                    }
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        try:
-            offer = InternshipOfferService.publish_offer(offer)
-        except InvalidTransition as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.detail,
-                        "details": e.details,
-                    }
-                },
-                status=e.status_code,
-            )
-        except BusinessRuleViolation as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.detail,
-                        "details": e.details,
-                    }
-                },
-                status=e.status_code,
-            )
-
-        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
-        serializer = InternshipOfferDetailSerializer(offer)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
-
-class CompanyOfferCloseView(APIView):
-    """Close company's offer."""
-
-    permission_classes = [IsCompany, IsCompanyOwner]
-
-    @extend_schema(
-        summary="Close offer",
-        description="Close a PUBLISHED offer. PUBLISHED -> CLOSED only.",
-        request=InternshipOfferCloseSerializer,
-        responses={
-            200: InternshipOfferDetailSerializer,
-            401: {"description": "Authentication required"},
-            403: {"description": "Company access required"},
-            404: {"description": "Offer not found"},
-            409: {"description": "Invalid transition (only PUBLISHED -> CLOSED)"},
-        },
-        tags=["Offers - Company"],
-    )
-    def post(self, request, offer_id):
-        """Close offer."""
-        company = CompanyProfile.objects.get(user=request.user)
-        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
-        if not offer:
-            return Response(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "Offer not found.",
-                        "details": {},
-                    }
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        try:
-            offer = InternshipOfferService.close_offer(offer)
-        except InvalidTransition as e:
-            return Response(
-                {
-                    "error": {
-                        "code": e.code,
-                        "message": e.detail,
-                        "details": e.details,
-                    }
-                },
-                status=e.status_code,
-            )
-
-        offer = InternshipOfferRepository.get_by_id_for_company(offer_id, company)
-        serializer = InternshipOfferDetailSerializer(offer)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        response_serializer = InternshipOfferDetailSerializer(offer)
+        return Response(response_serializer.data, status=status.HTTP_200_OK)

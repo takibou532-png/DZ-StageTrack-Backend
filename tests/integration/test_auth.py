@@ -266,6 +266,34 @@ class TestAuthEndpoints:
         data = response.json()
         assert data["error"]["code"] == "invalid_credentials"
 
+    def test_refresh_twice_in_a_row(self, api_client, student_data):
+        """Test that a token returned by /auth/refresh can itself be refreshed."""
+        register_url = reverse("register-student")
+        reg_response = api_client.post(register_url, student_data, format="json")
+        assert reg_response.status_code == status.HTTP_201_CREATED
+        refresh_token = reg_response.json()["refresh"]
+
+        refresh_url = reverse("refresh")
+
+        # First refresh: old token is blacklisted, new refresh returned
+        first = api_client.post(refresh_url, {"refresh": refresh_token}, format="json")
+        assert first.status_code == status.HTTP_200_OK
+        new_refresh = first.json()["refresh"]
+        assert new_refresh != refresh_token
+
+        # Second refresh with the returned token must succeed
+        second = api_client.post(refresh_url, {"refresh": new_refresh}, format="json")
+        assert second.status_code == status.HTTP_200_OK
+        assert "access" in second.json()
+        assert "refresh" in second.json()
+        assert second.json()["refresh"] != new_refresh
+
+        # The first (now blacklisted) token must be rejected
+        third = api_client.post(refresh_url, {"refresh": refresh_token}, format="json")
+        assert third.status_code == status.HTTP_401_UNAUTHORIZED
+        data = third.json()
+        assert data["error"]["code"] == "invalid_credentials"
+
     def test_logout_requires_auth(self, api_client):
         """Test that logout requires authentication."""
         logout_url = reverse("logout")

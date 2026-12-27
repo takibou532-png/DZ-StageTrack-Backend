@@ -206,13 +206,22 @@ class RefreshView(APIView):
         tags=["Auth"],
     )
     def post(self, request):
-        """Refresh access token."""
-        serializer = RefreshSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        """Refresh access token using simplejwt's refresh serializer.
 
+        With ROTATE_REFRESH_TOKENS enabled, the old refresh token is
+        blacklisted and a new refresh token is returned.
+        """
+        from rest_framework_simplejwt.exceptions import TokenError
+        from rest_framework_simplejwt.serializers import TokenRefreshSerializer
         from rest_framework_simplejwt.tokens import RefreshToken
 
         from apps.accounts.repositories import UserRepository
+
+        try:
+            serializer = TokenRefreshSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+        except TokenError:
+            raise InvalidCredentials(detail="Invalid or expired refresh token.")
 
         refresh_token = serializer.validated_data["refresh"]
 
@@ -226,9 +235,6 @@ class RefreshView(APIView):
             if user is None or not user.is_active:
                 raise InvalidCredentials(detail="Invalid or expired refresh token.")
 
-            # Use simplejwt's built-in rotation: accessing refresh.access_token
-            # automatically creates a new access token and, if rotation is enabled,
-            # blacklists the old refresh token and creates a new one.
             new_access_token = refresh.access_token
             # Add custom claims to the new access token
             new_access_token["role"] = user.role
@@ -236,13 +242,13 @@ class RefreshView(APIView):
 
             response_data = {
                 "access": str(new_access_token),
-                "refresh": str(refresh),
+                "refresh": refresh_token,
             }
             return Response(response_data, status=status.HTTP_200_OK)
 
+        except InvalidCredentials:
+            raise
         except Exception as e:
-            if isinstance(e, InvalidCredentials):
-                raise
             raise InvalidCredentials(detail="Invalid or expired refresh token.") from e
 
 
