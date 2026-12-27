@@ -161,6 +161,18 @@ All endpoints under `/api/v1/auth/`:
 | POST | `/auth/logout` | Logout (blacklist refresh token) | Yes |
 | GET | `/auth/me` | Get current user info | Yes |
 
+## GitHub Integration Endpoints
+
+Student only, under `/api/v1/students/`:
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/students/me/github` | Get cached GitHub data (never calls GitHub) | Yes |
+| PUT | `/students/me/github` | Set or clear GitHub username (`{"username": "..."}`, empty string clears; changing/clearing deletes the cached snapshot) | Yes |
+| POST | `/students/me/github/refresh` | Refresh repositories and languages from GitHub (cache TTL + ETag aware; returns `stale: true` with the old snapshot when GitHub is rate limited or unavailable) | Yes |
+
+The cached GitHub data (or `null`) is also returned as `github` in `GET /api/v1/applications/{id}/candidate`.
+
 ## Create Admin User
 
 ```bash

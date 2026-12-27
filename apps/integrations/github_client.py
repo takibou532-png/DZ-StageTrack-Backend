@@ -1,74 +1,104 @@
-"""
-GitHub API client for DZ-StageTrack.
+"""GitHub API client for DZ-StageTrack.
 
-Handles communication with GitHub API for repository data,
-user profiles, and other GitHub-related features.
+Thin HTTP client around the GitHub REST API. Contains no ORM access and
+no business logic: it performs the request and maps the outcome to a
+GitHubFetchResult with a clear status.
 """
 
+from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any
+from urllib.parse import quote
 
+import httpx
 from django.conf import settings
 
 
+class GitHubResultStatus(str, Enum):
+    """Possible outcomes of a GitHub repositories fetch."""
+
+    OK = "ok"
+    NOT_MODIFIED = "not_modified"
+    USER_NOT_FOUND = "user_not_found"
+    RATE_LIMITED = "rate_limited"
+    UNAVAILABLE = "unavailable"
+
+
+@dataclass
+class GitHubFetchResult:
+    """Result of a GitHub repositories fetch."""
+
+    status: GitHubResultStatus
+    repos: list[dict[str, Any]] = field(default_factory=list)
+    etag: str = ""
+
+
 class GitHubClient:
-    """
-    Client for interacting with GitHub API.
+    """Client for the GitHub REST API."""
 
-    Uses httpx for async HTTP requests with configurable timeout
-    and caching via settings.
-    """
+    base_url = "https://api.github.com"
+    per_page = 100
 
-    def __init__(self):
-        self.base_url = "https://api.github.com"
+    def __init__(self) -> None:
         self.timeout = settings.GITHUB_API_TIMEOUT_SECONDS
         self.token = getattr(settings, "GITHUB_TOKEN", None)
 
-    def _get_headers(self) -> dict[str, str]:
-        """Get headers for GitHub API requests."""
+    def _headers(self, etag: str = "") -> dict[str, str]:
+        """Build request headers (token only if set; never logged)."""
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         }
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
+        if etag:
+            headers["If-None-Match"] = etag
         return headers
 
-    def get_user(self, username: str) -> dict[str, Any] | None:
+    def fetch_repositories(
+        self, username: str, etag: str = ""
+    ) -> GitHubFetchResult:
+        """Fetch public repositories for a GitHub username.
+
+        Calls
+        ``GET /users/{username}/repos?per_page=100&sort=updated``
+        with the configured timeout and optional auth/If-None-Match.
         """
-        Get GitHub user by username.
+        url = f"{self.base_url}/users/{quote(username, safe='')}/repos"
+        params = {"per_page": self.per_page, "sort": "updated"}
 
-        Args:
-            username: GitHub username
+        try:
+            response = httpx.get(
+                url,
+                params=params,
+                headers=self._headers(etag),
+                timeout=self.timeout,
+            )
+        except httpx.HTTPError:
+            return GitHubFetchResult(status=GitHubResultStatus.UNAVAILABLE)
 
-        Returns:
-            User data dict or None if not found
-        """
-        # TODO: Implement with caching
-        return None
+        status_code = response.status_code
 
-    def get_repositories(self, username: str) -> list[dict[str, Any]]:
-        """
-        Get public repositories for a user.
+        if status_code == 304:
+            return GitHubFetchResult(
+                status=GitHubResultStatus.NOT_MODIFIED,
+                etag=response.headers.get("ETag", etag),
+            )
+        if status_code == 404:
+            return GitHubFetchResult(status=GitHubResultStatus.USER_NOT_FOUND)
+        if status_code in (403, 429):
+            return GitHubFetchResult(status=GitHubResultStatus.RATE_LIMITED)
+        if status_code == 200:
+            try:
+                payload = response.json()
+            except ValueError:
+                return GitHubFetchResult(status=GitHubResultStatus.UNAVAILABLE)
+            if not isinstance(payload, list):
+                return GitHubFetchResult(status=GitHubResultStatus.UNAVAILABLE)
+            return GitHubFetchResult(
+                status=GitHubResultStatus.OK,
+                repos=payload,
+                etag=response.headers.get("ETag", ""),
+            )
 
-        Args:
-            username: GitHub username
-
-        Returns:
-            List of repository data
-        """
-        # TODO: Implement with caching
-        return []
-
-    def get_repository(self, owner: str, repo: str) -> dict[str, Any] | None:
-        """
-        Get a specific repository.
-
-        Args:
-            owner: Repository owner
-            repo: Repository name
-
-        Returns:
-            Repository data or None if not found
-        """
-        # TODO: Implement with caching
-        return None
+        return GitHubFetchResult(status=GitHubResultStatus.UNAVAILABLE)

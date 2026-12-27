@@ -21,6 +21,7 @@ from apps.core.exceptions import (
     OfferNotAvailable,
     OfferRestricted,
 )
+from apps.integrations.services import GitHubService
 from apps.offers.models import InternshipOffer
 from apps.offers.repositories import InternshipOfferRepository
 from apps.matching.services import MatchingService
@@ -268,9 +269,13 @@ class ApplicationService:
             ],
         }
 
+        # Cached GitHub data only: this never calls GitHub.
+        github = GitHubService.get_candidate_github(profile)
+
         return {
             "student": {"id": str(student.id), "email": student.email},
             "profile": profile_data,
             "skills": skills,
             "cv": cv,
+            "github": github,
         }

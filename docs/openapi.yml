@@ -1,0 +1,4101 @@
+openapi: 3.0.3
+info:
+  title: DZ-StageTrack API
+  version: 1.0.0
+  description: Internship (stage/PFE) portal for Algerian students and companies
+paths:
+  /api/v1/applications/{application_id}:
+    get:
+      operationId: applications_retrieve
+      description: Retrieve an application with its status history. Only the owning
+        student or the company owning the related offer may access it.
+      summary: Get application detail
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Applications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDetail'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Application not found
+          description: ''
+  /api/v1/applications/{application_id}/candidate:
+    get:
+      operationId: applications_candidate_retrieve
+      description: Get the candidate's profile, skills, and CV for an accessible application.
+      summary: Get application candidate
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Applications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                description: Candidate data
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Application not found
+          description: ''
+  /api/v1/applications/{application_id}/status:
+    patch:
+      operationId: applications_status_partial_update
+      description: Transition the application status using the transition table. Locks
+        the row and writes the history entry in the same transaction.
+      summary: Update application status
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: application_id
+        schema:
+          type: string
+        description: Application ID
+        required: true
+      tags:
+      - Applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedApplicationStatusUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedApplicationStatusUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedApplicationStatusUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Not allowed for this application
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Application not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Invalid transition
+          description: ''
+  /api/v1/applications/me:
+    get:
+      operationId: applications_me_list
+      description: List the current student's applications.
+      summary: List my applications
+      tags:
+      - Applications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicationList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+  /api/v1/auth/login:
+    post:
+      operationId: auth_login_create
+      description: Authenticate user and return tokens.
+      summary: Login
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Invalid credentials
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Account disabled
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                description: Rate limited
+          description: ''
+  /api/v1/auth/logout:
+    post:
+      operationId: auth_logout_create
+      description: Blacklist the refresh token.
+      summary: Logout
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          content:
+            application/json:
+              schema:
+                description: Successfully logged out
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Invalid or expired refresh token
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                description: Rate limited
+          description: ''
+  /api/v1/auth/me:
+    get:
+      operationId: auth_me_retrieve
+      description: Return the authenticated user's profile.
+      summary: Get current user
+      tags:
+      - Auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+  /api/v1/auth/refresh:
+    post:
+      operationId: auth_refresh_create
+      description: Get a new access token (and refresh token if rotation is enabled).
+      summary: Refresh token
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access:
+                    type: string
+                  refresh:
+                    type: string
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Invalid or expired refresh token
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Invalid credentials
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                description: Rate limited
+          description: ''
+  /api/v1/auth/register/company:
+    post:
+      operationId: auth_register_company_create
+      description: Create a new company account and return tokens.
+      summary: Register company
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Email already used
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                description: Rate limited
+          description: ''
+  /api/v1/auth/register/student:
+    post:
+      operationId: auth_register_student_create
+      description: Create a new student account and return tokens.
+      summary: Register student
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Email already used
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                description: Rate limited
+          description: ''
+  /api/v1/catalog/import:
+    post:
+      operationId: catalog_import_create
+      description: Import universities, specialties, or skills from a CSV or JSON
+        file. Admin only. Upserts by code (universities/specialties) or slug (skills).
+        All-or-nothing transaction.
+      summary: Import catalog data
+      tags:
+      - Catalog - Import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                  - universities
+                  - specialties
+                  - skills
+                  description: Type of data to import
+                file:
+                  type: string
+                  format: binary
+                  description: CSV or JSON file (max 1 MB)
+              required:
+              - type
+              - file
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created:
+                    type: integer
+                  updated:
+                    type: integer
+                  total:
+                    type: integer
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error (file format, duplicate in file, etc.)
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Admin access required
+          description: ''
+        '413':
+          content:
+            application/json:
+              schema:
+                description: File too large (max 1 MB)
+          description: ''
+  /api/v1/companies/me:
+    get:
+      operationId: companies_me_retrieve
+      description: Get the current company's profile.
+      summary: Get my company profile
+      tags:
+      - Companies - Profile
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyProfile'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+    patch:
+      operationId: companies_me_partial_update
+      description: Update the current company's profile.
+      summary: Update my company profile
+      tags:
+      - Companies - Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyProfileUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyProfileUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyProfileUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyProfile'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+  /api/v1/companies/me/offers:
+    get:
+      operationId: companies_me_offers_list
+      description: List all offers for the current company. Optional status filter
+        (DRAFT, PUBLISHED, CLOSED). Includes allowed_universities. Paginated, newest
+        first.
+      summary: List my company's offers
+      parameters:
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - CLOSED
+          - DRAFT
+          - PUBLISHED
+        description: Filter by status
+      tags:
+      - Offers - Company
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CompanyOfferList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+    post:
+      operationId: companies_me_offers_create
+      description: Create a new offer for the authenticated company.
+      summary: Create offer
+      tags:
+      - Offers - Company
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InternshipOfferCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InternshipOfferCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InternshipOfferCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternshipOfferDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+  /api/v1/companies/me/offers/{offer_id}:
+    get:
+      operationId: companies_me_offers_retrieve
+      description: Get offer detail including allowed_universities.
+      summary: Get my company's offer
+      parameters:
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Offers - Company
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternshipOfferDetail'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Offer not found
+          description: ''
+    patch:
+      operationId: companies_me_offers_partial_update
+      description: Update the company's own offer.
+      summary: Update offer
+      parameters:
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Offers - Company
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedInternshipOfferUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedInternshipOfferUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedInternshipOfferUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternshipOfferDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Offer not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Invalid transition
+          description: ''
+    delete:
+      operationId: companies_me_offers_destroy
+      description: Delete the company's own draft offer.
+      summary: Delete offer
+      parameters:
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Offers - Company
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          content:
+            application/json:
+              schema:
+                description: Offer deleted
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Offer not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Invalid transition
+          description: ''
+  /api/v1/companies/me/offers/{offer_id}/applications:
+    get:
+      operationId: companies_me_offers_applications_list
+      description: List the applications for one of the current company's offers,
+        optionally filtered by status. Ordered by match_score (descending), nulls
+        last.
+      summary: List applications for my offer
+      parameters:
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: offer_id
+        schema:
+          type: string
+        description: Offer ID
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: Filter by status
+      tags:
+      - Applications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicationList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Offer not found
+          description: ''
+  /api/v1/companies/me/offers/{offer_id}/close:
+    post:
+      operationId: companies_me_offers_close_create
+      description: Close a PUBLISHED offer. PUBLISHED -> CLOSED only.
+      summary: Close offer
+      parameters:
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Offers - Company
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternshipOfferDetail'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Offer not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Invalid transition (only PUBLISHED -> CLOSED)
+          description: ''
+  /api/v1/companies/me/offers/{offer_id}/publish:
+    post:
+      operationId: companies_me_offers_publish_create
+      description: 'Publish a DRAFT offer. Validates: company name set, title, description,
+        deadline >= today, and at least one allowed university if restricted. DRAFT
+        -> PUBLISHED only.'
+      summary: Publish offer
+      parameters:
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Offers - Company
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternshipOfferDetail'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Offer not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Invalid transition (only DRAFT -> PUBLISHED)
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                description: Business rule violation (missing requirements)
+          description: ''
+  /api/v1/health:
+    get:
+      operationId: health_retrieve
+      description: Returns the health status of the API.
+      summary: Health check
+      tags:
+      - Health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+          description: ''
+  /api/v1/offers:
+    get:
+      operationId: offers_list
+      description: 'List published, non-expired offers visible to the student. Filters:
+        type (STAGE|PFE), wilaya, is_remote, search (title/description/company), skills
+        (comma-separated skill IDs). Only PUBLISHED offers with deadline >= today
+        are shown. Restricted offers only visible if student''s university is in allowed
+        list. Paginated, newest first. Each offer includes its match_score.'
+      summary: List offers (student view)
+      parameters:
+      - in: query
+        name: is_remote
+        schema:
+          type: boolean
+        description: Filter by remote
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Search in title, description, company name
+      - in: query
+        name: skills
+        schema:
+          type: string
+        description: Comma-separated skill IDs (matches any)
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - PFE
+          - STAGE
+        description: Filter by type (STAGE or PFE)
+      - in: query
+        name: wilaya
+        schema:
+          type: string
+        description: Filter by wilaya
+      tags:
+      - Offers - Student
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudentOfferList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+    post:
+      operationId: offers_create
+      description: Create a new offer for the authenticated company.
+      summary: Create offer
+      tags:
+      - Offers - Company
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InternshipOfferCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InternshipOfferCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InternshipOfferCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternshipOfferDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Company access required
+          description: ''
+  /api/v1/offers/{offer_id}:
+    get:
+      operationId: offers_retrieve
+      description: Get offer detail. Student sees only PUBLISHED, non-expired, visible
+        offers. Company sees their own offers regardless of status. Student view excludes
+        allowed_universities. Company view includes them.
+      summary: Get offer detail
+      parameters:
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Offers - Shared
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternshipOfferDetail'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student or owning company access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Offer not found or not visible
+          description: ''
+  /api/v1/offers/{offer_id}/apply:
+    post:
+      operationId: offers_apply_create
+      description: 'Apply to a published, non-expired offer. Applies the ordered rules:
+        unknown/DRAFT offer -> 404, closed/past deadline -> 400, duplicate -> 409,
+        restricted offer without university access -> 403.'
+      summary: Apply to an offer
+      parameters:
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: offer_id
+        schema:
+          type: string
+        description: Offer ID
+        required: true
+      tags:
+      - Applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Offer not available
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Offer not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Duplicate application
+          description: ''
+  /api/v1/skills:
+    get:
+      operationId: skills_list
+      description: List all skills with optional search and category filter.
+      summary: List skills
+      tags:
+      - Catalog - Skills
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Skill'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+    post:
+      operationId: skills_create
+      description: Create a new skill. Admin only.
+      summary: Create skill
+      tags:
+      - Catalog - Skills
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SkillCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SkillCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Admin access required
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Skill already exists
+          description: ''
+  /api/v1/skills/{skill_id}:
+    get:
+      operationId: skills_retrieve
+      description: Retrieve a skill by ID.
+      summary: Get skill
+      parameters:
+      - in: path
+        name: skill_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Catalog - Skills
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Skill not found
+          description: ''
+    patch:
+      operationId: skills_partial_update
+      description: Update a skill. Admin only.
+      summary: Update skill
+      parameters:
+      - in: path
+        name: skill_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Catalog - Skills
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSkillUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSkillUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSkillUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Admin access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Skill not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Skill name/slug already exists
+          description: ''
+    delete:
+      operationId: skills_destroy
+      description: Delete a skill. Admin only.
+      summary: Delete skill
+      parameters:
+      - in: path
+        name: skill_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Catalog - Skills
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          content:
+            application/json:
+              schema:
+                description: Skill deleted
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Admin access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Skill not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Skill is referenced by other records
+          description: ''
+  /api/v1/specialties:
+    get:
+      operationId: specialties_list
+      description: List all specialties with optional search and domain filter.
+      summary: List specialties
+      tags:
+      - Catalog - Specialties
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Specialty'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+  /api/v1/students/me:
+    get:
+      operationId: students_me_retrieve
+      description: Get the current student's profile with university, specialty, and
+        skills.
+      summary: Get my student profile
+      tags:
+      - Students - Profile
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentProfile'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+    patch:
+      operationId: students_me_partial_update
+      description: Update the current student's profile. Use university_id and specialty_id
+        for relations.
+      summary: Update my student profile
+      tags:
+      - Students - Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStudentProfileUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStudentProfileUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStudentProfileUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentProfile'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: University or specialty not found
+          description: ''
+  /api/v1/students/me/cv/educations:
+    get:
+      operationId: students_me_cv_educations_list
+      description: List all education entries for the current student.
+      summary: List my educations
+      tags:
+      - Students - CV Education
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CVEducation'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+    post:
+      operationId: students_me_cv_educations_create
+      description: Create a new education entry for the current student.
+      summary: Create education
+      tags:
+      - Students - CV Education
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CVEducationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CVEducationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CVEducationCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVEducation'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error (end_date before start_date)
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+  /api/v1/students/me/cv/educations/{education_id}:
+    get:
+      operationId: students_me_cv_educations_retrieve
+      description: Retrieve an education entry by ID.
+      summary: Get education
+      parameters:
+      - in: path
+        name: education_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Education
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVEducation'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Education not found
+          description: ''
+    patch:
+      operationId: students_me_cv_educations_partial_update
+      description: Update an education entry.
+      summary: Update education
+      parameters:
+      - in: path
+        name: education_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Education
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCVEducationUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCVEducationUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCVEducationUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVEducation'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error (end_date before start_date)
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Education not found
+          description: ''
+    delete:
+      operationId: students_me_cv_educations_destroy
+      description: Delete an education entry.
+      summary: Delete education
+      parameters:
+      - in: path
+        name: education_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Education
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          content:
+            application/json:
+              schema:
+                description: Education deleted
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Education not found
+          description: ''
+  /api/v1/students/me/cv/experiences:
+    get:
+      operationId: students_me_cv_experiences_list
+      description: List all experience entries for the current student.
+      summary: List my experiences
+      tags:
+      - Students - CV Experience
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CVExperience'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+    post:
+      operationId: students_me_cv_experiences_create
+      description: Create a new experience entry for the current student.
+      summary: Create experience
+      tags:
+      - Students - CV Experience
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CVExperienceCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CVExperienceCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CVExperienceCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVExperience'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error (end_date before start_date)
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+  /api/v1/students/me/cv/experiences/{experience_id}:
+    get:
+      operationId: students_me_cv_experiences_retrieve
+      description: Retrieve an experience entry by ID.
+      summary: Get experience
+      parameters:
+      - in: path
+        name: experience_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Experience
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVExperience'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Experience not found
+          description: ''
+    patch:
+      operationId: students_me_cv_experiences_partial_update
+      description: Update an experience entry.
+      summary: Update experience
+      parameters:
+      - in: path
+        name: experience_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Experience
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCVExperienceUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCVExperienceUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCVExperienceUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVExperience'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error (end_date before start_date)
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Experience not found
+          description: ''
+    delete:
+      operationId: students_me_cv_experiences_destroy
+      description: Delete an experience entry.
+      summary: Delete experience
+      parameters:
+      - in: path
+        name: experience_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Experience
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          content:
+            application/json:
+              schema:
+                description: Experience deleted
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Experience not found
+          description: ''
+  /api/v1/students/me/cv/languages:
+    get:
+      operationId: students_me_cv_languages_list
+      description: List all language entries for the current student.
+      summary: List my languages
+      tags:
+      - Students - CV Languages
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CVLanguage'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+    post:
+      operationId: students_me_cv_languages_create
+      description: Create a new language entry for the current student.
+      summary: Create language
+      tags:
+      - Students - CV Languages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CVLanguageCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CVLanguageCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CVLanguageCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVLanguage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Language already exists for this student
+          description: ''
+  /api/v1/students/me/cv/languages/{language_id}:
+    get:
+      operationId: students_me_cv_languages_retrieve
+      description: Retrieve a language entry by ID.
+      summary: Get language
+      parameters:
+      - in: path
+        name: language_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Languages
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVLanguage'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Language not found
+          description: ''
+    patch:
+      operationId: students_me_cv_languages_partial_update
+      description: Update a language entry.
+      summary: Update language
+      parameters:
+      - in: path
+        name: language_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Languages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCVLanguageUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCVLanguageUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCVLanguageUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVLanguage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Language not found
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                description: Language name already exists for this student
+          description: ''
+    delete:
+      operationId: students_me_cv_languages_destroy
+      description: Delete a language entry.
+      summary: Delete language
+      parameters:
+      - in: path
+        name: language_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Languages
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          content:
+            application/json:
+              schema:
+                description: Language deleted
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Language not found
+          description: ''
+  /api/v1/students/me/cv/projects:
+    get:
+      operationId: students_me_cv_projects_list
+      description: List all project entries for the current student.
+      summary: List my projects
+      tags:
+      - Students - CV Projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CVProject'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+    post:
+      operationId: students_me_cv_projects_create
+      description: Create a new project entry for the current student.
+      summary: Create project
+      tags:
+      - Students - CV Projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CVProjectCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CVProjectCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CVProjectCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVProject'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+  /api/v1/students/me/cv/projects/{project_id}:
+    get:
+      operationId: students_me_cv_projects_retrieve
+      description: Retrieve a project entry by ID.
+      summary: Get project
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVProject'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Project not found
+          description: ''
+    patch:
+      operationId: students_me_cv_projects_partial_update
+      description: Update a project entry.
+      summary: Update project
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCVProjectUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCVProjectUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCVProjectUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CVProject'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Project not found
+          description: ''
+    delete:
+      operationId: students_me_cv_projects_destroy
+      description: Delete a project entry.
+      summary: Delete project
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Students - CV Projects
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          content:
+            application/json:
+              schema:
+                description: Project deleted
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: Project not found
+          description: ''
+  /api/v1/students/me/github:
+    get:
+      operationId: students_me_github_retrieve
+      description: Return the cached GitHub data for the current student. Reads the
+        database only and never calls GitHub.
+      summary: Get cached GitHub data
+      tags:
+      - Integrations - GitHub
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHubSnapshot'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+    put:
+      operationId: students_me_github_update
+      description: Set the current student's GitHub username, or clear it with an
+        empty string. The username is validated against GitHub's format. Changing
+        or clearing it deletes the old snapshot and resets github_synced_at.
+      summary: Set or clear GitHub username
+      tags:
+      - Integrations - GitHub
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitHubUsernameRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GitHubUsernameRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GitHubUsernameRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHubSnapshot'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Invalid GitHub username
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+  /api/v1/students/me/github/refresh:
+    post:
+      operationId: students_me_github_refresh_create
+      description: Fetch the student's GitHub repositories (respecting the cache TTL).
+        Returns the fresh snapshot, or the old snapshot with stale=true when GitHub
+        is rate limited or unavailable. Unknown GitHub users return 404; refreshing
+        without a username returns 422.
+      summary: Refresh GitHub data
+      tags:
+      - Integrations - GitHub
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHubSnapshot'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                description: GitHub user not found
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                description: No GitHub username is set
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                description: GitHub unavailable and no snapshot cached
+          description: ''
+  /api/v1/students/me/skills:
+    get:
+      operationId: students_me_skills_retrieve
+      description: Get the current student's skills.
+      summary: Get my skills
+      tags:
+      - Students - Skills
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentSkillList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+    put:
+      operationId: students_me_skills_update
+      description: 'Replace the current student''s entire skill list. Takes {"skill_ids":
+        [...]} and replaces atomically. Unknown IDs return 400 with no changes. Duplicate
+        IDs are ignored.'
+      summary: Replace my skills
+      tags:
+      - Students - Skills
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentSkillListRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StudentSkillListRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StudentSkillListRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentSkillList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                description: Validation error (unknown skill IDs)
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                description: Student access required
+          description: ''
+  /api/v1/universities:
+    get:
+      operationId: universities_list
+      description: List all universities with optional search and wilaya filter.
+      summary: List universities
+      tags:
+      - Catalog - Universities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/University'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                description: Authentication required
+          description: ''
+components:
+  schemas:
+    ApplicationCreateRequest:
+      type: object
+      description: |-
+        Serializer for creating an application (student side).
+
+        Only cover_letter is writable; status and match_score are
+        assigned by the system (never writable by students).
+      properties:
+        cover_letter:
+          type: string
+          maxLength: 3000
+    ApplicationDetail:
+      type: object
+      description: Detailed application representation (includes history).
+      properties:
+        id:
+          type: string
+          format: uuid
+        student:
+          $ref: '#/components/schemas/ApplicationStudent'
+        offer:
+          $ref: '#/components/schemas/ApplicationOffer'
+        status:
+          $ref: '#/components/schemas/Status154Enum'
+        match_score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        cover_letter:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationHistory'
+      required:
+      - cover_letter
+      - created_at
+      - history
+      - id
+      - match_score
+      - offer
+      - status
+      - student
+      - updated_at
+    ApplicationHistory:
+      type: object
+      description: Serializer for an ApplicationStatusHistory row.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        from_status:
+          type: string
+          maxLength: 20
+        to_status:
+          type: string
+          maxLength: 20
+        changed_by:
+          type: string
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+      required:
+      - changed_by
+      - created_at
+      - id
+      - to_status
+    ApplicationList:
+      type: object
+      description: Compact application representation for lists.
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/Status154Enum'
+        match_score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        offer:
+          $ref: '#/components/schemas/ApplicationOffer'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - match_score
+      - offer
+      - status
+    ApplicationOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+      required:
+      - id
+      - title
+    ApplicationStudent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+      required:
+      - email
+      - id
+    AuthResponse:
+      type: object
+      description: |-
+        Serializer for auth response documentation.
+
+        Used for OpenAPI schema generation.
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - access
+      - refresh
+      - user
+    BlankEnum:
+      enum:
+      - ''
+    CVEducation:
+      type: object
+      description: Serializer for CVEducation model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        institution:
+          type: string
+          maxLength: 200
+        degree:
+          type: string
+          maxLength: 200
+        field:
+          type: string
+          title: Field of study
+          maxLength: 200
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - created_at
+      - degree
+      - field
+      - id
+      - institution
+      - start_date
+      - updated_at
+    CVEducationCreateRequest:
+      type: object
+      description: Serializer for creating CVEducation.
+      properties:
+        institution:
+          type: string
+          minLength: 1
+          maxLength: 200
+        degree:
+          type: string
+          minLength: 1
+          maxLength: 200
+        field:
+          type: string
+          minLength: 1
+          title: Field of study
+          maxLength: 200
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        description:
+          type: string
+      required:
+      - degree
+      - field
+      - institution
+      - start_date
+    CVExperience:
+      type: object
+      description: Serializer for CVExperience model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        title:
+          type: string
+          maxLength: 200
+        organization:
+          type: string
+          maxLength: 200
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - created_at
+      - id
+      - organization
+      - start_date
+      - title
+      - updated_at
+    CVExperienceCreateRequest:
+      type: object
+      description: Serializer for creating CVExperience.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        organization:
+          type: string
+          minLength: 1
+          maxLength: 200
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        description:
+          type: string
+      required:
+      - organization
+      - start_date
+      - title
+    CVLanguage:
+      type: object
+      description: Serializer for CVLanguage model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        name:
+          type: string
+          title: Language name
+          maxLength: 100
+        level:
+          allOf:
+          - $ref: '#/components/schemas/Level381Enum'
+          title: Proficiency level
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - created_at
+      - id
+      - level
+      - name
+      - updated_at
+    CVLanguageCreateRequest:
+      type: object
+      description: Serializer for creating CVLanguage.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Language name
+          maxLength: 100
+        level:
+          allOf:
+          - $ref: '#/components/schemas/Level381Enum'
+          title: Proficiency level
+      required:
+      - level
+      - name
+    CVProject:
+      type: object
+      description: Serializer for CVProject model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        url:
+          type: string
+          format: uri
+          maxLength: 200
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - created_at
+      - description
+      - id
+      - title
+      - updated_at
+    CVProjectCreateRequest:
+      type: object
+      description: Serializer for creating CVProject.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+        url:
+          type: string
+          format: uri
+          maxLength: 200
+      required:
+      - description
+      - title
+    CompanyNested:
+      type: object
+      description: Nested company serializer for offer responses.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        wilaya:
+          type: string
+        logo_url:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - id
+      - logo_url
+      - name
+      - wilaya
+    CompanyOfferList:
+      type: object
+      description: Serializer for company's offer list (includes allowed_universities).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        title:
+          type: string
+          readOnly: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/TypeEnum'
+          readOnly: true
+        duration_months:
+          type: integer
+          readOnly: true
+          title: Duration (months)
+        wilaya:
+          type: string
+          readOnly: true
+        is_remote:
+          type: boolean
+          readOnly: true
+          title: Remote
+        deadline:
+          type: string
+          format: date
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status166Enum'
+          readOnly: true
+        is_restricted:
+          type: boolean
+          readOnly: true
+          title: Restricted
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferSkill'
+          readOnly: true
+        allowed_universities:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferAllowedUniversity'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+      required:
+      - allowed_universities
+      - created_at
+      - deadline
+      - duration_months
+      - id
+      - is_remote
+      - is_restricted
+      - skills
+      - status
+      - title
+      - type
+      - wilaya
+    CompanyProfile:
+      type: object
+      description: Serializer for CompanyProfile model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        name:
+          type: string
+          title: Company name
+          maxLength: 200
+        sector:
+          type: string
+          maxLength: 200
+        wilaya:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+        website:
+          type: string
+          format: uri
+          maxLength: 200
+        logo_url:
+          type: string
+          format: uri
+          description: External URL for company logo. No file upload.
+          maxLength: 200
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - created_at
+      - id
+      - updated_at
+    GitHubSnapshot:
+      type: object
+      description: Cached GitHub data payload (never fetched from GitHub here).
+      properties:
+        username:
+          type: string
+        synced_at:
+          type: string
+          format: date-time
+          nullable: true
+        repos:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        top_languages:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        fetched_at:
+          type: string
+          format: date-time
+          nullable: true
+        stale:
+          type: boolean
+      required:
+      - fetched_at
+      - repos
+      - stale
+      - synced_at
+      - top_languages
+      - username
+    GitHubUsernameRequest:
+      type: object
+      description: |-
+        Serializer for PUT /students/me/github.
+
+        ``username`` is validated in the service (GitHub format rules);
+        an empty string clears the username.
+      properties:
+        username:
+          type: string
+      required:
+      - username
+    InternshipOfferCreateRequest:
+      type: object
+      description: Serializer for creating an offer.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        duration_months:
+          type: integer
+          maximum: 12
+          minimum: 1
+          title: Duration (months)
+        wilaya:
+          type: string
+          minLength: 1
+          maxLength: 100
+        is_remote:
+          type: boolean
+          title: Remote
+        deadline:
+          type: string
+          format: date
+        is_restricted:
+          type: boolean
+          title: Restricted
+        skill_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          writeOnly: true
+        university_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          writeOnly: true
+      required:
+      - deadline
+      - description
+      - duration_months
+      - title
+      - type
+      - wilaya
+    InternshipOfferDetail:
+      type: object
+      description: Serializer for offer detail view.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/TypeEnum'
+          readOnly: true
+        duration_months:
+          type: integer
+          readOnly: true
+          title: Duration (months)
+        wilaya:
+          type: string
+          readOnly: true
+        is_remote:
+          type: boolean
+          readOnly: true
+          title: Remote
+        deadline:
+          type: string
+          format: date
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status166Enum'
+          readOnly: true
+        is_restricted:
+          type: boolean
+          readOnly: true
+          title: Restricted
+        company:
+          allOf:
+          - $ref: '#/components/schemas/CompanyNested'
+          readOnly: true
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferSkill'
+          readOnly: true
+        allowed_universities:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferAllowedUniversity'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - allowed_universities
+      - company
+      - created_at
+      - deadline
+      - description
+      - duration_months
+      - id
+      - is_remote
+      - is_restricted
+      - skills
+      - status
+      - title
+      - type
+      - updated_at
+      - wilaya
+    Level381Enum:
+      enum:
+      - A1
+      - A2
+      - B1
+      - B2
+      - C1
+      - C2
+      - NATIVE
+      type: string
+      description: |-
+        * `A1` - A1
+        * `A2` - A2
+        * `B1` - B1
+        * `B2` - B2
+        * `C1` - C1
+        * `C2` - C2
+        * `NATIVE` - Native
+    LevelFacEnum:
+      enum:
+      - L1
+      - L2
+      - L3
+      - M1
+      - M2
+      - ING1
+      - ING2
+      - ING3
+      - ING4
+      - ING5
+      - DOCTORATE
+      type: string
+      description: |-
+        * `L1` - L1
+        * `L2` - L2
+        * `L3` - L3
+        * `M1` - M1
+        * `M2` - M2
+        * `ING1` - ING1
+        * `ING2` - ING2
+        * `ING3` - ING3
+        * `ING4` - ING4
+        * `ING5` - ING5
+        * `DOCTORATE` - Doctorate
+    LoginRequest:
+      type: object
+      description: |-
+        Serializer for user login.
+
+        Validates email and password.
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    LogoutRequest:
+      type: object
+      description: |-
+        Serializer for user logout.
+
+        Validates refresh token to blacklist.
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - refresh
+    OfferAllowedUniversity:
+      type: object
+      description: Serializer for offer allowed university.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        wilaya:
+          type: string
+        is_partner:
+          type: boolean
+      required:
+      - code
+      - id
+      - is_partner
+      - name
+      - wilaya
+    OfferSkill:
+      type: object
+      description: Serializer for offer skill (id, name, points).
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        points:
+          type: integer
+      required:
+      - id
+      - name
+      - points
+    PatchedApplicationStatusUpdateRequest:
+      type: object
+      description: |-
+        Serializer for PATCH /applications/{id}/status.
+
+        `status` is a plain string here; the service validates it against
+        the transition table and raises InvalidTransition (409) otherwise.
+      properties:
+        status:
+          type: string
+          minLength: 1
+        note:
+          type: string
+    PatchedCVEducationUpdateRequest:
+      type: object
+      description: Serializer for updating CVEducation.
+      properties:
+        institution:
+          type: string
+          minLength: 1
+          maxLength: 200
+        degree:
+          type: string
+          minLength: 1
+          maxLength: 200
+        field:
+          type: string
+          minLength: 1
+          title: Field of study
+          maxLength: 200
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        description:
+          type: string
+    PatchedCVExperienceUpdateRequest:
+      type: object
+      description: Serializer for updating CVExperience.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        organization:
+          type: string
+          minLength: 1
+          maxLength: 200
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        description:
+          type: string
+    PatchedCVLanguageUpdateRequest:
+      type: object
+      description: Serializer for updating CVLanguage.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Language name
+          maxLength: 100
+        level:
+          allOf:
+          - $ref: '#/components/schemas/Level381Enum'
+          title: Proficiency level
+    PatchedCVProjectUpdateRequest:
+      type: object
+      description: Serializer for updating CVProject.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+        url:
+          type: string
+          format: uri
+          maxLength: 200
+    PatchedCompanyProfileUpdateRequest:
+      type: object
+      description: Serializer for updating CompanyProfile.
+      properties:
+        name:
+          type: string
+          title: Company name
+          maxLength: 200
+        sector:
+          type: string
+          maxLength: 200
+        wilaya:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+        website:
+          type: string
+          format: uri
+          maxLength: 200
+        logo_url:
+          type: string
+          format: uri
+          description: External URL for company logo. No file upload.
+          maxLength: 200
+    PatchedInternshipOfferUpdateRequest:
+      type: object
+      description: Serializer for updating an offer.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        duration_months:
+          type: integer
+          maximum: 12
+          minimum: 1
+          title: Duration (months)
+        wilaya:
+          type: string
+          minLength: 1
+          maxLength: 100
+        is_remote:
+          type: boolean
+          title: Remote
+        deadline:
+          type: string
+          format: date
+        is_restricted:
+          type: boolean
+          title: Restricted
+        skill_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          writeOnly: true
+        university_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          writeOnly: true
+    PatchedSkillUpdateRequest:
+      type: object
+      description: Serializer for updating Skill.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Nom
+          description: Skill name (unique, case-insensitive).
+          maxLength: 200
+        category:
+          type: string
+          minLength: 1
+          description: Skill category (e.g., Programming, Languages, Frameworks).
+          maxLength: 100
+        points:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Skill points for matching (1-100).
+    PatchedStudentProfileUpdateRequest:
+      type: object
+      description: Serializer for updating StudentProfile.
+      properties:
+        first_name:
+          type: string
+          title: Prénom
+          maxLength: 100
+        last_name:
+          type: string
+          title: Nom
+          maxLength: 100
+        university_id:
+          type: string
+          format: uuid
+          nullable: true
+        specialty_id:
+          type: string
+          format: uuid
+          nullable: true
+        level:
+          oneOf:
+          - $ref: '#/components/schemas/LevelFacEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        graduation_year:
+          type: integer
+          maximum: 2040
+          minimum: 2000
+          nullable: true
+        phone:
+          type: string
+          pattern: ^(\+213|0)[567]\d{8}$
+          maxLength: 20
+        bio:
+          type: string
+          maxLength: 1000
+    RefreshRequest:
+      type: object
+      description: |-
+        Serializer for token refresh.
+
+        Validates refresh token.
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - refresh
+    RegisterRequest:
+      type: object
+      description: |-
+        Serializer for user registration.
+
+        Validates email, password, and password confirmation.
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+        password_confirm:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+      - password_confirm
+    RoleEnum:
+      enum:
+      - student
+      - company
+      - admin
+      type: string
+      description: |-
+        * `student` - Student
+        * `company` - Company
+        * `admin` - Admin
+    Skill:
+      type: object
+      description: Serializer for Skill model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        name:
+          type: string
+          title: Nom
+          description: Skill name (unique, case-insensitive).
+          maxLength: 200
+        slug:
+          type: string
+          readOnly: true
+          description: Normalized slug for the skill (auto-generated from name).
+          pattern: ^[-a-zA-Z0-9_]+$
+        category:
+          type: string
+          description: Skill category (e.g., Programming, Languages, Frameworks).
+          maxLength: 100
+        points:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Skill points for matching (1-100).
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - category
+      - created_at
+      - id
+      - name
+      - points
+      - slug
+      - updated_at
+    SkillCreateRequest:
+      type: object
+      description: Serializer for creating Skill.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Nom
+          description: Skill name (unique, case-insensitive).
+          maxLength: 200
+        category:
+          type: string
+          minLength: 1
+          description: Skill category (e.g., Programming, Languages, Frameworks).
+          maxLength: 100
+        points:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Skill points for matching (1-100).
+      required:
+      - category
+      - name
+      - points
+    Specialty:
+      type: object
+      description: Serializer for Specialty model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        name:
+          type: string
+          title: Nom
+          description: Specialty name (unique).
+          maxLength: 200
+        code:
+          type: string
+          description: Unique uppercase code for the specialty.
+          maxLength: 20
+        domain:
+          type: string
+          description: Academic domain of the specialty.
+          maxLength: 100
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - code
+      - created_at
+      - domain
+      - id
+      - name
+      - updated_at
+    Status154Enum:
+      enum:
+      - RECEIVED
+      - IN_REVIEW
+      - INTERVIEW
+      - ACCEPTED
+      - REJECTED
+      type: string
+      description: |-
+        * `RECEIVED` - Received
+        * `IN_REVIEW` - In review
+        * `INTERVIEW` - Interview
+        * `ACCEPTED` - Accepted
+        * `REJECTED` - Rejected
+    Status166Enum:
+      enum:
+      - DRAFT
+      - PUBLISHED
+      - CLOSED
+      type: string
+      description: |-
+        * `DRAFT` - Draft
+        * `PUBLISHED` - Published
+        * `CLOSED` - Closed
+    StudentOfferList:
+      type: object
+      description: Serializer for student's offer list (excludes allowed_universities).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/TypeEnum'
+          readOnly: true
+        duration_months:
+          type: integer
+          readOnly: true
+          title: Duration (months)
+        wilaya:
+          type: string
+          readOnly: true
+        is_remote:
+          type: boolean
+          readOnly: true
+          title: Remote
+        deadline:
+          type: string
+          format: date
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status166Enum'
+          readOnly: true
+        is_restricted:
+          type: boolean
+          readOnly: true
+          title: Restricted
+        company:
+          allOf:
+          - $ref: '#/components/schemas/CompanyNested'
+          readOnly: true
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferSkill'
+          readOnly: true
+        match_score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+      required:
+      - company
+      - created_at
+      - deadline
+      - description
+      - duration_months
+      - id
+      - is_remote
+      - is_restricted
+      - match_score
+      - skills
+      - status
+      - title
+      - type
+      - wilaya
+    StudentProfile:
+      type: object
+      description: Serializer for StudentProfile model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        first_name:
+          type: string
+          title: Prénom
+          maxLength: 100
+        last_name:
+          type: string
+          title: Nom
+          maxLength: 100
+        university:
+          allOf:
+          - $ref: '#/components/schemas/University'
+          readOnly: true
+        specialty:
+          allOf:
+          - $ref: '#/components/schemas/Specialty'
+          readOnly: true
+        level:
+          oneOf:
+          - $ref: '#/components/schemas/LevelFacEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        graduation_year:
+          type: integer
+          maximum: 2040
+          minimum: 2000
+          nullable: true
+        phone:
+          type: string
+          pattern: ^(\+213|0)[567]\d{8}$
+          maxLength: 20
+        bio:
+          type: string
+          maxLength: 1000
+        github_username:
+          type: string
+          readOnly: true
+        github_synced_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - created_at
+      - github_synced_at
+      - github_username
+      - id
+      - skills
+      - specialty
+      - university
+      - updated_at
+    StudentSkillList:
+      type: object
+      description: Serializer for PUT /students/me/skills.
+      properties:
+        skill_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - skill_ids
+    StudentSkillListRequest:
+      type: object
+      description: Serializer for PUT /students/me/skills.
+      properties:
+        skill_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - skill_ids
+    TypeEnum:
+      enum:
+      - STAGE
+      - PFE
+      type: string
+      description: |-
+        * `STAGE` - Stage
+        * `PFE` - PFE
+    University:
+      type: object
+      description: Serializer for University model.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        name:
+          type: string
+          title: Nom
+          description: University name (unique, case-insensitive).
+          maxLength: 200
+        code:
+          type: string
+          description: Unique uppercase code for the university.
+          maxLength: 20
+        wilaya:
+          type: string
+          description: Algerian wilaya (province) where the university is located.
+          maxLength: 100
+        is_partner:
+          type: boolean
+          title: Partner
+          description: Whether this university is a partner institution.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was last updated.
+      required:
+      - code
+      - created_at
+      - id
+      - name
+      - updated_at
+      - wilaya
+    User:
+      type: object
+      description: |-
+        Serializer for user representation.
+
+        Read-only fields for user profile data.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Unique identifier for the record.
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Adresse électronique
+          description: Unique email address for the user.
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+          description: |-
+            User role: student, company, or admin.
+
+            * `student` - Student
+            * `company` - Company
+            * `admin` - Admin
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Timestamp when the record was created.
+      required:
+      - created_at
+      - email
+      - id
+      - role
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

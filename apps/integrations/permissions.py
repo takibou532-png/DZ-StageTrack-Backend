@@ -3,4 +3,6 @@
 Permission classes for integrations app.
 """
 
-# TODO: Implement in later steps
+from apps.accounts.permissions import IsStudent
+
+__all__ = ["IsStudent"]
